@@ -881,6 +881,23 @@
 				rate = state.fc + (p1 - p0) / (2 * eps) / (2 * Math.PI);
 			}
 
+			// phase-only "cage": with sin(ψ) = s and |s| ≤ A(t)/Amax, the dot
+			// can only reach the arcs where |sin| ≤ envelope — the swing width
+			// IS the instantaneous amplitude
+			if (state.phaseOnly && !state.rotFrame) {
+				const env = clamp(Math.abs(getAPhi(t).A) / PT.norm, 0, 1);
+				const lim = Math.asin(env);
+				g.strokeStyle = "rgba(255,139,77,.45)";
+				g.lineWidth = 3;
+				g.beginPath();
+				g.arc(cx, cy, unitR, -lim, lim);
+				g.stroke();
+				g.beginPath();
+				g.arc(cx, cy, unitR, Math.PI - lim, Math.PI + lim);
+				g.stroke();
+				g.lineWidth = 1;
+			}
+
 			// reference carrier phasor (only meaningful outside the carrier frame)
 			if (!state.rotFrame) {
 				g.beginPath();

@@ -88,7 +88,7 @@
 			min-height: 0;
 		}
 
-		#phasorBox { aspect-ratio: 1; flex: 0 1 auto; height: 100%; }
+		#phasorBox { flex: 1; }
 		#specBox { flex: 1; }
 
 		.chips {
@@ -233,6 +233,15 @@
 
 		.note b { color: var(--text); font-weight: 600; }
 
+		details.math {
+			font-size: 11px;
+			color: var(--text-dim);
+			margin-top: 4px;
+		}
+
+		details.math summary { cursor: pointer; user-select: none; }
+		details.math .formula { margin-top: 4px; }
+
 		/* ---------- script editor ---------- */
 
 		.editor {
@@ -324,7 +333,7 @@
 						<span class="chip"><i style="background:var(--accent)"></i>s(t) modulated</span>
 						<span class="chip"><i style="background:var(--env)"></i>±A(t) envelope</span>
 						<span class="chip"><i style="background:var(--phase)"></i>φ(t)</span>
-						<span class="chip"><i style="background:var(--freq)"></i>f<sub>i</sub>−f<sub>c</sub></span>
+						<span class="chip"><i style="background:var(--freq)"></i>dot speed</span>
 					</span>
 				</div>
 				<canvas id="scopeCanvas"></canvas>
@@ -332,7 +341,7 @@
 			<div id="bottomRow">
 				<div id="phasorBox" class="viz">
 					<div class="title">
-						<span>Phasor</span>
+						<span>The wave is the dot's shadow</span>
 						<span style="display:flex;gap:8px">
 							<label title="Subtract the carrier rotation (I/Q baseband view)">
 								<input type="checkbox" id="rotFrame">carrier frame
@@ -344,7 +353,7 @@
 					</div>
 					<canvas id="phasorCanvas"></canvas>
 				</div>
-				<div id="specBox" class="viz">
+				<div id="specBox" class="viz" style="display:none">
 					<div class="title"><span>Spectrum · |S(f)|</span></div>
 					<canvas id="specCanvas"></canvas>
 				</div>
@@ -353,7 +362,7 @@
 
 		<aside id="panel">
 			<h1>Modulation Playground
-				<small>AM · PM · FM — it's all A(t)·sin(2πf<sub>c</sub>t + φ(t))</small>
+				<small>AM · PM · FM — one spinning dot; the wave is its shadow</small>
 			</h1>
 
 			<fieldset>
@@ -370,6 +379,11 @@
 					<label for="window">Window</label>
 					<input type="range" id="window" min="0.5" max="5" step="0.1" value="2">
 					<output id="windowOut">2.0 s</output>
+				</div>
+				<div class="row">
+					<label for="specToggle">Spectrum</label>
+					<input type="checkbox" id="specToggle" style="accent-color:var(--accent)">
+					<span style="flex:1;font-size:12px;color:var(--text-dim)">frequency view (FFT)</span>
 				</div>
 			</fieldset>
 
@@ -413,11 +427,11 @@
 				</div>
 				<div class="note" id="modeInfo"></div>
 				<div class="note" style="border-top:1px solid var(--border);padding-top:8px">
-					<b>Phase-only view</b> (phasor panel): the very same s(t) rebuilt as
-					sin(ψ(t)) — a unit sine where <i>only the phase</i> moves.
-					<b>FM</b>: ψ runs around the circle faster or slower.
-					<b>AM</b>: ψ runs faster, slower, even <i>backwards and forwards</i> —
-					amplitude reproduced without ever touching amplitude.
+					<b>Phase-only</b> (phasor panel): the same wave drawn by a dot glued
+					to the circle — only its angle ever moves.
+					<b>FM</b>: it runs around faster and slower.
+					<b>AM</b>: it swings forwards and backwards, bouncing off the orange
+					cage. Either way the wave is just the dot's shadow.
 				</div>
 			</fieldset>
 
@@ -792,7 +806,7 @@
 			g.fillText((po ? "ψ(t)−2πfc·t" : "φ(t)") + "  ±" + maxPhi.toFixed(2) + " rad", 6, 2 * strip + 4);
 			g.fillStyle = COL.freq;
 			g.textAlign = "right";
-			g.fillText((po ? "ψ rate − fc" : "fi − fc") + "  ±" + maxFi.toFixed(2) + " Hz", w - 6, 2 * strip + 4);
+			g.fillText("dot speed " + (po ? "− carrier" : "(fi − fc)") + "  ±" + maxFi.toFixed(2) + " Hz", w - 6, 2 * strip + 4);
 			g.textAlign = "left";
 		}
 
@@ -801,6 +815,8 @@
 		const phasorCanvas = $("phasorCanvas");
 		const trail = [];
 		const TRAIL_MAX = 420;
+		const shadow = [];       // strip chart of the dot's height, newest first
+		const SHADOW_MAX = 900;
 
 		function clearTrail() { trail.length = 0; }
 
@@ -810,8 +826,10 @@
 			const { g, w, h } = fit;
 			g.clearRect(0, 0, w, h);
 
-			const cx = w / 2, cy = h / 2;
-			const R = Math.min(w, h) / 2 - 14;
+			// circle sits at the left; the dot's shadow streams to the right
+			const cy = h / 2;
+			const R = Math.max(24, Math.min(h / 2, w * 0.33) - 14);
+			const cx = R + 14;
 
 			// scale so the largest amplitude still fits inside the panel:
 			// unitR is the A = 1 circle, the envelope peak lands on R
@@ -948,6 +966,47 @@
 			g.arc(tipX, tipY, 4, 0, 2 * Math.PI);
 			g.fillStyle = backwards ? COL.env : COL.sig;
 			g.fill();
+
+			// the wave is the dot's shadow: project the tip's height sideways
+			// and stream the history off to the right
+			if (state.playing) {
+				shadow.unshift((tipY - cy) / unitR);
+				if (shadow.length > SHADOW_MAX) shadow.pop();
+			}
+			const x0 = cx + R + 18;
+			const maxPts = Math.max(0, ((w - 8 - x0) / 2) | 0);
+			if (maxPts > 2 && shadow.length > 1) {
+				g.strokeStyle = "rgba(138,147,166,.25)";
+				g.lineWidth = 1;
+				g.beginPath();
+				g.moveTo(x0, cy); g.lineTo(w - 8, cy);
+				g.stroke();
+
+				const yHead = cy + shadow[0] * unitR;
+				g.setLineDash([3, 4]);
+				g.strokeStyle = "rgba(255,255,255,.5)";
+				g.beginPath();
+				g.moveTo(tipX, tipY);
+				g.lineTo(x0, yHead);
+				g.stroke();
+				g.setLineDash([]);
+
+				g.beginPath();
+				const nPts = Math.min(maxPts, shadow.length);
+				for (let i = 0; i < nPts; i++) {
+					const x = x0 + i * 2, y = cy + shadow[i] * unitR;
+					i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+				}
+				g.strokeStyle = COL.sig;
+				g.lineWidth = 1.5;
+				g.lineJoin = "round";
+				g.stroke();
+
+				g.beginPath();
+				g.arc(x0, yHead, 3, 0, 2 * Math.PI);
+				g.fillStyle = "#fff";
+				g.fill();
+			}
 
 			// readout
 			const deg = (wrapped * 180) / Math.PI;
@@ -1110,34 +1169,43 @@
 				label: "Depth m", min: 0, max: 1.5, step: 0.01,
 				fmt: (v) => v.toFixed(2),
 				info: () => `
+					The message is <b>how far out the dot sits</b> — its spin rate
+					never changes. The wave grows and shrinks with the dot's reach.
+					Push m past 1 and the envelope folds through zero (overmodulation).
+					<details class="math"><summary>the math</summary>
 					<span class="formula">s(t) = [1 + m·x(t)] · sin(2πf<sub>c</sub>t)</span>
-					The message rides in the <b>amplitude</b>; the phase never changes.
-					In the carrier frame the phasor moves along a straight line.
-					m &gt; 1 → overmodulation: the envelope folds through zero.`,
+					</details>`,
 			},
 			pm: {
 				label: "Index Δφ", min: 0, max: 6.3, step: 0.05,
 				fmt: (v) => v.toFixed(2) + " rad",
 				info: () => `
+					The message <b>pushes the dot forwards and backwards</b> along the
+					circle; its distance from center never changes.
+					<details class="math"><summary>the math</summary>
 					<span class="formula">s(t) = sin(2πf<sub>c</sub>t + Δφ·x(t))</span>
-					The message <b>is</b> the phase. Amplitude stays constant —
-					the phasor swings back and forth along the circle.`,
+					</details>`,
 			},
 			fm: {
 				label: "Deviation Δf", min: 0, max: 12, step: 0.1,
 				fmt: (v) => v.toFixed(1) + " Hz",
 				info: () => `
+					The message is the dot's <b>speedometer</b>: message up → spin
+					faster, message down → spin slower. "Frequency" is nothing but
+					how fast the angle moves — so FM is phase modulation too.
+					<details class="math"><summary>the math</summary>
 					<span class="formula">s(t) = sin(2πf<sub>c</sub>t + 2πΔf·∫x(τ)dτ)</span>
-					FM is <b>phase modulation of the integrated message</b>: the
-					instantaneous frequency f<sub>c</sub> + Δf·x(t) is nothing but the
-					rate of phase change — the phasor going around faster or slower.
-					β = Δf / f<sub>m</sub> = <b>${(state.params.fm / state.fm).toFixed(2)}</b>.`,
+					β = Δf / f<sub>m</sub> = <b>${(state.params.fm / state.fm).toFixed(2)}</b>
+					</details>`,
 			},
 			script: {
 				info: () => `
+					Your code steers the dot directly: <b>A</b> = how far out,
+					<b>phi</b> = how far around. Every modulation is some way of
+					moving this dot. Press <b>Run</b>.
+					<details class="math"><summary>the math</summary>
 					<span class="formula">s(t) = A·sin(2πf<sub>c</sub>t + φ)</span>
-					Your code below returns <b>A</b> and <b>φ</b> for every sample —
-					everything else is the same plain sine wave. Press <b>Run</b>.`,
+					</details>`,
 			},
 		};
 
@@ -1212,6 +1280,10 @@
 			ptInvalidate();
 			specDirty = true;
 			if (state.mode === "fm") $("modeInfo").innerHTML = MODES.fm.info(); // β readout
+		});
+
+		$("specToggle").addEventListener("change", (e) => {
+			$("specBox").style.display = e.target.checked ? "" : "none";
 		});
 
 		$("rotFrame").addEventListener("change", (e) => {

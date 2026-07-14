@@ -22,8 +22,10 @@ Three synced strips over a scrolling window:
   auto-scaled, so you can *see* the FM ↔ PM duality: in PM the phase copies
   the message, in FM the frequency does (and the phase copies its integral)
 
-### Phasor
-The signal as a rotating arrow, with degree ticks and a live angle arc/readout:
+### Phasor — "the wave is the dot's shadow"
+The signal as a rotating arrow, with degree ticks and a live angle
+arc/readout. The dot's height is projected sideways and streamed off to the
+right as a live waveform, so the circle and the wave are visibly one object:
 - **carrier frame** — subtract the carrier rotation (I/Q baseband view):
   AM traces a straight line through the origin, PM/FM swing along the circle
 - **phase-only** — the same s(t) re-expressed as **sin(ψ(t))**: a unit-length
@@ -37,6 +39,9 @@ The signal as a rotating arrow, with degree ticks and a live angle arc/readout:
 ### Spectrum
 A live FFT (Hann-windowed, 0.125 Hz bins) of the modulated signal:
 carrier + two sidebands for AM, Bessel sideband forests growing with β for FM.
+Off by default (toggle in the Playback panel) — the circle and the scope
+carry the intuition; bring in the spectrum when someone asks why FM needs
+more bandwidth.
 
 ## Modes
 

@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Modulation Playground — it's all phase</title>
+	<style>
+		:root {
+			--bg: #0b0e14;
+			--panel: #12161f;
+			--panel-2: #1a2030;
+			--border: #232b3d;
+			--text: #d7dce6;
+			--text-dim: #8a93a6;
+			--accent: #4da3ff;
+			--msg: #5fdd9d;
+			--env: #ff8b4d;
+			--phase: #e06cf5;
+			--freq: #ffd54d;
+		}
+
+		* { box-sizing: border-box; }
+
+		html, body {
+			margin: 0;
+			height: 100%;
+			background: var(--bg);
+			color: var(--text);
+			font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+
+		#app {
+			display: flex;
+			height: 100%;
+			height: 100dvh;
+		}
+
+		/* ---------- stage ---------- */
+
+		#stage {
+			flex: 1;
+			min-width: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			padding: 10px;
+		}
+
+		.viz {
+			position: relative;
+			background: var(--panel);
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			padding: 8px 10px 10px;
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+			min-width: 0;
+		}
+
+		.viz .title {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			font-size: 11px;
+			text-transform: uppercase;
+			letter-spacing: .08em;
+			color: var(--text-dim);
+			margin-bottom: 4px;
+			white-space: nowrap;
+			overflow: hidden;
+		}
+
+		.viz canvas {
+			flex: 1;
+			min-height: 0;
+			width: 100%;
+			display: block;
+		}
+
+		#scopeBox { flex: 5; }
+
+		#bottomRow {
+			flex: 4;
+			display: flex;
+			gap: 10px;
+			min-height: 0;
+		}
+
+		#phasorBox { aspect-ratio: 1; flex: 0 1 auto; height: 100%; }
+		#specBox { flex: 1; }
+
+		.chips {
+			display: flex;
+			gap: 10px;
+			font-size: 10px;
+			text-transform: none;
+			letter-spacing: 0;
+		}
+
+		.chips .chip {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+			color: var(--text-dim);
+		}
+
+		.chips i {
+			width: 8px;
+			height: 8px;
+			border-radius: 2px;
+			display: inline-block;
+		}
+
+		.title label {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+			font-size: 10px;
+			text-transform: none;
+			letter-spacing: 0;
+			cursor: pointer;
+			color: var(--text-dim);
+		}
+
+		.title input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+
+		/* ---------- side panel ---------- */
+
+		#panel {
+			width: clamp(264px, 30vw, 330px);
+			flex-shrink: 0;
+			background: var(--panel);
+			border-left: 1px solid var(--border);
+			overflow-y: auto;
+			padding: 16px;
+			display: flex;
+			flex-direction: column;
+			gap: 16px;
+		}
+
+		#panel h1 {
+			font-size: 15px;
+			font-weight: 600;
+			margin: 0;
+			letter-spacing: .02em;
+		}
+
+		#panel h1 small {
+			display: block;
+			font-size: 11px;
+			font-weight: 400;
+			color: var(--text-dim);
+			margin-top: 2px;
+		}
+
+		fieldset {
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			padding: 12px;
+			margin: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+
+		legend {
+			padding: 0 6px;
+			font-size: 11px;
+			text-transform: uppercase;
+			letter-spacing: .08em;
+			color: var(--text-dim);
+		}
+
+		.row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.row label {
+			flex: 0 0 78px;
+			color: var(--text-dim);
+			font-size: 12px;
+		}
+
+		.row output {
+			flex: 0 0 52px;
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+			font-size: 12px;
+		}
+
+		input[type="range"] {
+			flex: 1;
+			min-width: 0;
+			accent-color: var(--accent);
+		}
+
+		select, button {
+			background: var(--panel-2);
+			color: var(--text);
+			border: 1px solid var(--border);
+			border-radius: 7px;
+			padding: 6px 10px;
+			font: inherit;
+			font-size: 13px;
+		}
+
+		button { cursor: pointer; }
+		button:hover { border-color: var(--accent); }
+
+		button.primary {
+			background: var(--accent);
+			border-color: var(--accent);
+			color: #06121f;
+			font-weight: 600;
+		}
+
+		.note {
+			font-size: 12px;
+			color: var(--text-dim);
+		}
+
+		.note .formula {
+			display: block;
+			margin-bottom: 6px;
+			color: var(--text);
+			font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+			font-size: 12px;
+		}
+
+		.note b { color: var(--text); font-weight: 600; }
+
+		/* ---------- script editor ---------- */
+
+		.editor {
+			position: relative;
+			height: 160px;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			background: #0d1119;
+			overflow: hidden;
+		}
+
+		.editor pre,
+		.editor textarea {
+			position: absolute;
+			inset: 0;
+			margin: 0;
+			padding: 8px 10px;
+			border: 0;
+			font: 12px/1.5 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+			white-space: pre;
+			overflow: auto;
+			tab-size: 4;
+		}
+
+		.editor pre {
+			pointer-events: none;
+			color: var(--text);
+		}
+
+		.editor textarea {
+			width: 100%;
+			height: 100%;
+			resize: none;
+			background: transparent;
+			color: transparent;
+			caret-color: #fff;
+			outline: none;
+		}
+
+		.editor textarea::selection { background: rgba(77,163,255,.25); }
+
+		.tok-c { color: #5c6a85; font-style: italic; }
+		.tok-s { color: #8fd48a; }
+		.tok-n { color: #f0a35e; }
+		.tok-k { color: #74b8ff; }
+
+		#scriptError {
+			display: none;
+			color: #ff7b7b;
+			font-size: 12px;
+			white-space: pre-wrap;
+			word-break: break-word;
+		}
+
+		#scriptStatus {
+			font-size: 12px;
+			color: var(--text-dim);
+		}
+
+		#scriptStatus.on { color: #5fdd9d; }
+
+		/* ---------- responsive ---------- */
+
+		@media (max-width: 720px) {
+			#app { flex-direction: column; }
+			#stage { flex: 1 1 55%; min-height: 300px; }
+			#bottomRow { flex-direction: row; }
+			#panel {
+				width: 100%;
+				flex: 1 1 45%;
+				border-left: none;
+				border-top: 1px solid var(--border);
+				padding: 12px;
+				gap: 12px;
+			}
+			.chips { display: none; }
+			.editor { height: 130px; }
+		}
+	</style>
+</head>
+<body>
+	<div id="app">
+		<main id="stage">
+			<div id="scopeBox" class="viz">
+				<div class="title">
+					<span>Time domain</span>
+					<span class="chips">
+						<span class="chip"><i style="background:var(--msg)"></i>x(t) message</span>
+						<span class="chip"><i style="background:var(--accent)"></i>s(t) modulated</span>
+						<span class="chip"><i style="background:var(--env)"></i>±A(t) envelope</span>
+						<span class="chip"><i style="background:var(--phase)"></i>φ(t)</span>
+						<span class="chip"><i style="background:var(--freq)"></i>f<sub>i</sub>−f<sub>c</sub></span>
+					</span>
+				</div>
+				<canvas id="scopeCanvas"></canvas>
+			</div>
+			<div id="bottomRow">
+				<div id="phasorBox" class="viz">
+					<div class="title">
+						<span>Phasor</span>
+						<span style="display:flex;gap:8px">
+							<label title="Subtract the carrier rotation (I/Q baseband view)">
+								<input type="checkbox" id="rotFrame">carrier frame
+							</label>
+							<label title="Re-express s(t) as sin(ψ) on the UNIT circle — amplitude becomes phase running backwards and forwards">
+								<input type="checkbox" id="phaseOnly">phase-only
+							</label>
+						</span>
+					</div>
+					<canvas id="phasorCanvas"></canvas>
+				</div>
+				<div id="specBox" class="viz">
+					<div class="title"><span>Spectrum · |S(f)|</span></div>
+					<canvas id="specCanvas"></canvas>
+				</div>
+			</div>
+		</main>
+
+		<aside id="panel">
+			<h1>Modulation Playground
+				<small>AM · PM · FM — it's all A(t)·sin(2πf<sub>c</sub>t + φ(t))</small>
+			</h1>
+
+			<fieldset>
+				<legend>Playback</legend>
+				<div class="row">
+					<button id="playPause" class="primary" style="flex:1">Pause</button>
+				</div>
+				<div class="row">
+					<label for="speed">Speed</label>
+					<input type="range" id="speed" min="0" max="2" step="0.05" value="0.5">
+					<output id="speedOut">0.50×</output>
+				</div>
+				<div class="row">
+					<label for="window">Window</label>
+					<input type="range" id="window" min="0.5" max="5" step="0.1" value="2">
+					<output id="windowOut">2.0 s</output>
+				</div>
+			</fieldset>
+
+			<fieldset>
+				<legend>Carrier &amp; message</legend>
+				<div class="row">
+					<label for="fc">Carrier f<sub>c</sub></label>
+					<input type="range" id="fc" min="2" max="30" step="0.5" value="8">
+					<output id="fcOut">8.0 Hz</output>
+				</div>
+				<div class="row">
+					<label for="shape">Message</label>
+					<select id="shape" style="flex:1">
+						<option value="sine" selected>Sine</option>
+						<option value="triangle">Triangle</option>
+						<option value="square">Square</option>
+						<option value="saw">Sawtooth</option>
+					</select>
+				</div>
+				<div class="row">
+					<label for="fm">Message f<sub>m</sub></label>
+					<input type="range" id="fm" min="0.2" max="5" step="0.05" value="1">
+					<output id="fmOut">1.00 Hz</output>
+				</div>
+			</fieldset>
+
+			<fieldset>
+				<legend>Modulation</legend>
+				<div class="row">
+					<select id="mode" style="flex:1">
+						<option value="am" selected>AM — amplitude modulation</option>
+						<option value="pm">PM — phase modulation</option>
+						<option value="fm">FM — frequency modulation</option>
+						<option value="script">Script — your own A(t), φ(t)</option>
+					</select>
+				</div>
+				<div class="row" id="paramRow">
+					<label for="param" id="paramLabel">Depth m</label>
+					<input type="range" id="param" min="0" max="1.5" step="0.01" value="0.8">
+					<output id="paramOut">0.80</output>
+				</div>
+				<div class="note" id="modeInfo"></div>
+				<div class="note" style="border-top:1px solid var(--border);padding-top:8px">
+					<b>Phase-only view</b> (phasor panel): the very same s(t) rebuilt as
+					sin(ψ(t)) — a unit sine where <i>only the phase</i> moves.
+					<b>FM</b>: ψ runs around the circle faster or slower.
+					<b>AM</b>: ψ runs faster, slower, even <i>backwards and forwards</i> —
+					amplitude reproduced without ever touching amplitude.
+				</div>
+			</fieldset>
+
+			<fieldset>
+				<legend>Script</legend>
+				<div class="editor">
+					<pre aria-hidden="true"><code id="hl"></code></pre>
+					<textarea id="code" spellcheck="false" autocomplete="off"></textarea>
+				</div>
+				<div class="row">
+					<button id="runScript" class="primary" style="flex:1">Run</button>
+					<button id="stopScript" style="flex:1">Stop</button>
+					<span id="scriptStatus">off</span>
+				</div>
+				<div id="scriptError"></div>
+			</fieldset>
+		</aside>
+	</div>
+
+	<script>
+		"use strict";
+
+		// ---------- state ----------
+
+		const state = {
+			mode: "am",                       // am | pm | fm | script
+			params: { am: 0.8, pm: 2, fm: 3 },// per-mode modulation strength
+			fc: 8,                            // carrier frequency, Hz
+			fm: 1,                            // message frequency, Hz
+			shape: "sine",
+			speed: 0.5,
+			window: 2,                        // scope window, seconds
+			playing: true,
+			rotFrame: false,                  // phasor: subtract carrier rotation
+			phaseOnly: false,                 // phasor: unit-circle sin(ψ) view
+			t: 0,
+		};
+
+		const $ = (id) => document.getElementById(id);
+		const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+		// ---------- message signal ----------
+
+		const SHAPES = {
+			sine: (p) => Math.sin(2 * Math.PI * p),
+			triangle: (p) => { p -= Math.floor(p); return p < 0.5 ? 4 * p - 1 : 3 - 4 * p; },
+			square: (p) => (p - Math.floor(p)) < 0.5 ? 1 : -1,
+			saw: (p) => 2 * (p - Math.floor(p)) - 1,
+		};
+
+		function msg(t) {
+			return SHAPES[state.shape](state.fm * t);
+		}
+
+		// Running integral of the message, needed for FM (φ = 2πΔf·∫x dτ).
+		// All shapes are zero-mean, so the integral is periodic; build it once
+		// per shape as a zero-mean lookup table over one period.
+		const INT_N = 4096;
+		const intLUT = new Float32Array(INT_N + 1);
+
+		function rebuildIntLUT() {
+			const f = SHAPES[state.shape];
+			const dp = 1 / INT_N;
+			let acc = 0;
+			intLUT[0] = 0;
+			for (let i = 1; i <= INT_N; i++) {
+				acc += f((i - 0.5) * dp) * dp;
+				intLUT[i] = acc;
+			}
+			let mean = 0;
+			for (let i = 0; i < INT_N; i++) mean += (intLUT[i] + intLUT[i + 1]) / 2;
+			mean /= INT_N;
+			for (let i = 0; i <= INT_N; i++) intLUT[i] -= mean;
+		}
+
+		rebuildIntLUT();
+
+		function msgInt(t) {
+			const p = state.fm * t;
+			const pp = p - Math.floor(p);
+			const x = pp * INT_N;
+			const i = Math.min(INT_N - 1, x | 0);
+			const fr = x - i;
+			return (intLUT[i] * (1 - fr) + intLUT[i + 1] * fr) / state.fm;
+		}
+
+		// ---------- modulation: everything is A(t)·sin(2πfc·t + φ(t)) ----------
+
+		const script = { fn: null };
+
+		function scriptError(err) {
+			script.fn = null;
+			$("scriptStatus").textContent = "off";
+			$("scriptStatus").className = "";
+			const box = $("scriptError");
+			box.textContent = String(err);
+			box.style.display = "block";
+			if (state.mode === "script") setMode("fm");
+		}
+
+		function getAPhi(t) {
+			const x = msg(t);
+			switch (state.mode) {
+				case "am":
+					return { A: 1 + state.params.am * x, phi: 0 };
+				case "pm":
+					return { A: 1, phi: state.params.pm * x };
+				case "fm":
+					return { A: 1, phi: 2 * Math.PI * state.params.fm * msgInt(t) };
+				case "script": {
+					if (!script.fn) return { A: 1, phi: 0 };
+					try {
+						const r = script.fn(t, x, msgInt(t), state.fc, state.fm) || {};
+						return {
+							A: Number.isFinite(r.A) ? r.A : 1,
+							phi: Number.isFinite(r.phi) ? r.phi : 0,
+						};
+					} catch (err) {
+						scriptError(err);
+						return { A: 1, phi: 0 };
+					}
+				}
+			}
+		}
+
+		function signal(t) {
+			const { A, phi } = getAPhi(t);
+			return A * Math.sin(2 * Math.PI * state.fc * t + phi);
+		}
+
+		// ---------- phase-only track: s(t) rebuilt as sin(ψ(t)) ----------
+		//
+		// Any signal with |s| ≤ 1 is sin(ψ) for a continuous phase ψ(t): march
+		// forward in small steps, and at each step pick whichever arcsin branch
+		// (a or π−a, plus 2πk) lands closest to a velocity-extrapolated
+		// prediction. Extrapolating (not just "closest to previous") matters:
+		// at s = ±1 both branches meet, and only the predicted velocity
+		// disambiguates sailing over the top (FM) from turning around below
+		// the peak (AM) — where ψ̇ passes through zero and the phasor
+		// literally goes backwards around the unit circle.
+
+		const PT = { dt: 1 / 1024, t0: 0, vals: [], norm: 1, valid: false };
+
+		function ptInvalidate() { PT.valid = false; }
+
+		function envelopePeak() {
+			let m = 1;
+			const T = 1 / state.fm;
+			for (let i = 0; i < 512; i++) {
+				const { A } = getAPhi(i * T / 512);
+				m = Math.max(m, Math.abs(A));
+			}
+			return m;
+		}
+
+		function ptEnsure(tStart, tEnd) {
+			// re-anchor if invalidated, window moved before the anchor,
+			// or the cache has grown absurdly long
+			if (!PT.valid || tStart < PT.t0 || PT.vals.length > 2e6) {
+				PT.t0 = tStart;
+				PT.vals = [];
+				PT.norm = envelopePeak();
+				const s0 = clamp(signal(PT.t0) / PT.norm, -1, 1);
+				const s1 = clamp(signal(PT.t0 + PT.dt / 2) / PT.norm, -1, 1);
+				let a = Math.asin(s0);
+				if (s1 < s0) a = Math.PI - a; // seed on the descending branch
+				PT.vals.push(a);
+				PT.valid = true;
+			}
+			const need = Math.ceil((tEnd - PT.t0) / PT.dt) + 2;
+			const v = PT.vals;
+			const TWO_PI = 2 * Math.PI;
+			for (let i = v.length; i < need; i++) {
+				const s = clamp(signal(PT.t0 + i * PT.dt) / PT.norm, -1, 1);
+				const prev = v[i - 1];
+				const pred = i > 1 ? 2 * prev - v[i - 2] : prev;
+				const a1 = Math.asin(s), a2 = Math.PI - a1;
+				const c1 = a1 + TWO_PI * Math.round((pred - a1) / TWO_PI);
+				const c2 = a2 + TWO_PI * Math.round((pred - a2) / TWO_PI);
+				v.push(Math.abs(c1 - pred) <= Math.abs(c2 - pred) ? c1 : c2);
+			}
+		}
+
+		function psi(t) {
+			const x = (t - PT.t0) / PT.dt;
+			const i = Math.max(0, x | 0);
+			if (i >= PT.vals.length - 1) return PT.vals[PT.vals.length - 1];
+			const fr = x - i;
+			return PT.vals[i] * (1 - fr) + PT.vals[i + 1] * fr;
+		}
+
+		// ---------- canvas helpers ----------
+
+		const DPR = 2;
+
+		function fitCanvas(c) {
+			const w = c.clientWidth, h = c.clientHeight;
+			if (!w || !h) return null;
+			if (c.width !== w * DPR || c.height !== h * DPR) {
+				c.width = w * DPR;
+				c.height = h * DPR;
+			}
+			const g = c.getContext("2d");
+			g.setTransform(DPR, 0, 0, DPR, 0, 0);
+			return { g, w, h };
+		}
+
+		const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+		const COL = {
+			bg: "#0b0e14", grid: "#232b3d", dim: "#8a93a6",
+			msg: css("--msg"), sig: css("--accent"), env: css("--env"),
+			phase: css("--phase"), freq: css("--freq"),
+		};
+
+		// ---------- scope (time domain, three strips) ----------
+
+		const scopeCanvas = $("scopeCanvas");
+
+		function polyline(g, xs, ys, color, width, dash) {
+			g.beginPath();
+			for (let i = 0; i < xs.length; i++) {
+				i === 0 ? g.moveTo(xs[i], ys[i]) : g.lineTo(xs[i], ys[i]);
+			}
+			g.strokeStyle = color;
+			g.lineWidth = width;
+			g.setLineDash(dash || []);
+			g.lineJoin = "round";
+			g.stroke();
+			g.setLineDash([]);
+		}
+
+		function renderScope() {
+			const fit = fitCanvas(scopeCanvas);
+			if (!fit) return;
+			const { g, w, h } = fit;
+			g.clearRect(0, 0, w, h);
+
+			const W = state.window;
+			const t1 = state.t, t0 = t1 - W;
+			const strip = h / 3;
+			const mids = [strip * 0.5, strip * 1.5, strip * 2.5];
+
+			// strip separators + zero lines
+			g.strokeStyle = COL.grid;
+			g.lineWidth = 1;
+			g.beginPath();
+			g.moveTo(0, strip); g.lineTo(w, strip);
+			g.moveTo(0, 2 * strip); g.lineTo(w, 2 * strip);
+			g.stroke();
+			g.strokeStyle = "rgba(138,147,166,.22)";
+			g.beginPath();
+			for (const m of mids) { g.moveTo(0, m); g.lineTo(w, m); }
+			g.stroke();
+
+			// time gridlines
+			const tick = W > 3 ? 1 : 0.5;
+			g.strokeStyle = "rgba(35,43,61,.9)";
+			g.beginPath();
+			for (let ts = Math.ceil(t0 / tick) * tick; ts <= t1; ts += tick) {
+				const x = ((ts - t0) / W) * w;
+				g.moveTo(x, 0); g.lineTo(x, h);
+			}
+			g.stroke();
+
+			// sample everything once per pixel
+			const n = Math.max(2, w | 0);
+			const xs = new Float32Array(n);
+			const msgY = new Float32Array(n);
+			const sigV = new Float32Array(n);
+			const envV = new Float32Array(n);
+			const phiV = new Float32Array(n);
+			const fiV = new Float32Array(n);
+			const eps = 1e-3;
+			let maxA = 1, maxPhi = 1e-9, maxFi = 1e-9;
+			const po = state.phaseOnly;
+			if (po) ptEnsure(t0, t1 + eps);
+
+			for (let i = 0; i < n; i++) {
+				const t = t0 + (i / (n - 1)) * W;
+				xs[i] = (i / (n - 1)) * w;
+				msgY[i] = msg(t);
+				const { A, phi } = getAPhi(t);
+				sigV[i] = A * Math.sin(2 * Math.PI * state.fc * t + phi);
+				envV[i] = A;
+				maxA = Math.max(maxA, Math.abs(A));
+				if (po) {
+					// phase-only view: strip 3 shows ψ excess + its rate
+					const p = psi(t);
+					phiV[i] = p - 2 * Math.PI * state.fc * t;
+					const r1 = psi(Math.min(t1, t + eps)), r0 = psi(Math.max(t0, t - eps));
+					fiV[i] = (r1 - r0) / (2 * eps) / (2 * Math.PI) - state.fc;
+				} else {
+					phiV[i] = phi;
+					const pa = getAPhi(t + eps).phi, pb = getAPhi(t - eps).phi;
+					fiV[i] = (pa - pb) / (2 * eps) / (2 * Math.PI);
+				}
+			}
+
+			// detrend φ for display (FM/PM phases are zero-mean anyway;
+			// ψ−ωt in phase-only AM wobbles around a constant)
+			let phiMean = 0;
+			for (let i = 0; i < n; i++) phiMean += phiV[i];
+			phiMean /= n;
+			for (let i = 0; i < n; i++) {
+				phiV[i] -= phiMean;
+				maxPhi = Math.max(maxPhi, Math.abs(phiV[i]));
+				maxFi = Math.max(maxFi, Math.abs(fiV[i]));
+			}
+
+			// strip 1: message
+			const y1 = new Float32Array(n);
+			for (let i = 0; i < n; i++) y1[i] = mids[0] - msgY[i] * strip * 0.40;
+			polyline(g, xs, y1, COL.msg, 1.5);
+
+			// strip 2: modulated signal (+ envelope, + phase-only reconstruction)
+			const sc2 = (strip * 0.42) / maxA;
+			const y2 = new Float32Array(n);
+			for (let i = 0; i < n; i++) y2[i] = mids[1] - sigV[i] * sc2;
+			if (state.mode === "am" || state.mode === "script") {
+				const e1 = new Float32Array(n), e2 = new Float32Array(n);
+				for (let i = 0; i < n; i++) {
+					e1[i] = mids[1] - envV[i] * sc2;
+					e2[i] = mids[1] + envV[i] * sc2;
+				}
+				polyline(g, xs, e1, COL.env, 1, [4, 4]);
+				polyline(g, xs, e2, COL.env, 1, [4, 4]);
+			}
+			polyline(g, xs, y2, COL.sig, 1.5);
+			if (po) {
+				// proof: unit sine with only ψ moving reproduces s(t) exactly
+				const yr = new Float32Array(n);
+				for (let i = 0; i < n; i++) {
+					const t = t0 + (i / (n - 1)) * W;
+					yr[i] = mids[1] - Math.sin(psi(t)) * PT.norm * sc2;
+				}
+				polyline(g, xs, yr, "rgba(255,255,255,.85)", 1, [2, 5]);
+			}
+
+			// strip 3: phase + instantaneous frequency
+			const y3a = new Float32Array(n), y3b = new Float32Array(n);
+			const scP = (strip * 0.40) / maxPhi;
+			const scF = (strip * 0.40) / maxFi;
+			for (let i = 0; i < n; i++) {
+				y3a[i] = mids[2] - phiV[i] * scP;
+				y3b[i] = mids[2] - fiV[i] * scF;
+			}
+			polyline(g, xs, y3b, COL.freq, 1.2);
+			polyline(g, xs, y3a, COL.phase, 1.5);
+
+			// labels
+			g.font = "10px system-ui, sans-serif";
+			g.textBaseline = "top";
+			g.textAlign = "left";
+			g.fillStyle = COL.msg;
+			g.fillText("message x(t)", 6, 4);
+			g.fillStyle = COL.sig;
+			g.fillText(po ? "modulated s(t)  ·  white dashes: sin(ψ(t)) — phase only" : "modulated s(t)", 6, strip + 4);
+			g.fillStyle = COL.phase;
+			g.fillText((po ? "ψ(t)−2πfc·t" : "φ(t)") + "  ±" + maxPhi.toFixed(2) + " rad", 6, 2 * strip + 4);
+			g.fillStyle = COL.freq;
+			g.textAlign = "right";
+			g.fillText((po ? "ψ rate − fc" : "fi − fc") + "  ±" + maxFi.toFixed(2) + " Hz", w - 6, 2 * strip + 4);
+			g.textAlign = "left";
+		}
+
+		// ---------- phasor ----------
+
+		const phasorCanvas = $("phasorCanvas");
+		const trail = [];
+		const TRAIL_MAX = 420;
+
+		function clearTrail() { trail.length = 0; }
+
+		function renderPhasor() {
+			const fit = fitCanvas(phasorCanvas);
+			if (!fit) return;
+			const { g, w, h } = fit;
+			g.clearRect(0, 0, w, h);
+
+			const cx = w / 2, cy = h / 2;
+			const R = Math.min(w, h) / 2 - 14;
+
+			// grid
+			g.strokeStyle = COL.grid;
+			g.lineWidth = 1;
+			for (const f of [0.5, 1]) {
+				g.beginPath();
+				g.arc(cx, cy, R * f, 0, 2 * Math.PI);
+				g.stroke();
+			}
+			g.beginPath();
+			g.moveTo(cx - R, cy); g.lineTo(cx + R, cy);
+			g.moveTo(cx, cy - R); g.lineTo(cx, cy + R);
+			g.stroke();
+
+			// degree ticks every 30°, labels on the axes (screen convention:
+			// 0° right, 90° down — same as the phased-array sim)
+			g.strokeStyle = COL.grid;
+			g.beginPath();
+			for (let d = 0; d < 360; d += 30) {
+				const a = (d * Math.PI) / 180;
+				g.moveTo(cx + Math.cos(a) * (R - 5), cy + Math.sin(a) * (R - 5));
+				g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+			}
+			g.stroke();
+			g.fillStyle = COL.dim;
+			g.font = "9px system-ui, sans-serif";
+			g.textAlign = "center"; g.textBaseline = "middle";
+			g.fillText("0°", cx + R - 14, cy - 8);
+			g.fillText("90°", cx + 12, cy + R - 12);
+			g.fillText("180°", cx - R + 16, cy - 8);
+			g.fillText("270°", cx + 13, cy - R + 12);
+			g.textAlign = "left";
+			g.fillText("I", cx + R - 8, cy + 8);
+			g.fillText("Q", cx - 10, cy + R - 12);
+
+			const t = state.t;
+			const wc = 2 * Math.PI * state.fc;
+			const base = state.rotFrame ? 0 : wc * t;
+			let A, theta, rate;
+			const eps = 2e-3;
+
+			if (state.phaseOnly) {
+				ptEnsure(t - eps, t + eps);
+				A = 1;
+				theta = psi(t) - (state.rotFrame ? wc * t : 0);
+				rate = (psi(t + eps) - psi(t - eps)) / (2 * eps) / (2 * Math.PI); // Hz, absolute
+			} else {
+				const ap = getAPhi(t);
+				A = ap.A;
+				theta = base + ap.phi;
+				const p1 = getAPhi(t + eps).phi, p0 = getAPhi(t - eps).phi;
+				rate = state.fc + (p1 - p0) / (2 * eps) / (2 * Math.PI);
+			}
+
+			// reference carrier phasor (only meaningful outside the carrier frame)
+			if (!state.rotFrame) {
+				g.beginPath();
+				g.moveTo(cx, cy);
+				g.lineTo(cx + Math.cos(wc * t) * R, cy + Math.sin(wc * t) * R);
+				g.strokeStyle = "rgba(138,147,166,.35)";
+				g.lineWidth = 1;
+				g.stroke();
+			}
+
+			// trail
+			if (state.playing) {
+				trail.push([Math.cos(theta) * A, Math.sin(theta) * A]);
+				if (trail.length > TRAIL_MAX) trail.shift();
+			}
+			if (trail.length > 1) {
+				g.beginPath();
+				for (let i = 0; i < trail.length; i++) {
+					const x = cx + trail[i][0] * R, y = cy + trail[i][1] * R;
+					i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+				}
+				g.strokeStyle = "rgba(77,163,255,.30)";
+				g.lineWidth = 1.2;
+				g.stroke();
+			}
+
+			// angle arc from the 0° axis to the current phasor angle
+			const TWO_PI = 2 * Math.PI;
+			const wrapped = ((theta % TWO_PI) + TWO_PI) % TWO_PI;
+			g.beginPath();
+			g.moveTo(cx + R * 0.24, cy);
+			g.arc(cx, cy, R * 0.24, 0, wrapped, false);
+			g.strokeStyle = "rgba(224,108,245,.75)";
+			g.lineWidth = 1.5;
+			g.stroke();
+
+			// main phasor — orange when running BACKWARDS (negative rate)
+			const backwards = state.phaseOnly && rate < -1e-6;
+			const tipX = cx + Math.cos(theta) * A * R;
+			const tipY = cy + Math.sin(theta) * A * R;
+			g.beginPath();
+			g.moveTo(cx, cy);
+			g.lineTo(tipX, tipY);
+			g.strokeStyle = backwards ? COL.env : COL.sig;
+			g.lineWidth = 2.5;
+			g.stroke();
+			g.beginPath();
+			g.arc(tipX, tipY, 4, 0, 2 * Math.PI);
+			g.fillStyle = backwards ? COL.env : COL.sig;
+			g.fill();
+
+			// readout
+			const deg = (wrapped * 180) / Math.PI;
+			g.font = "11px system-ui, sans-serif";
+			g.textAlign = "left"; g.textBaseline = "bottom";
+			g.fillStyle = COL.phase;
+			g.fillText(`θ = ${wrapped.toFixed(2)} rad · ${deg.toFixed(0)}°`, 6, h - 20);
+			g.fillStyle = COL.dim;
+			if (state.phaseOnly) {
+				g.fillText(`ψ̇/2π = ${rate.toFixed(1)} Hz`, 6, h - 6);
+				if (backwards) {
+					g.fillStyle = COL.env;
+					g.textAlign = "right";
+					g.fillText("⟲ backwards", w - 6, h - 6);
+					g.textAlign = "left";
+				}
+			} else {
+				g.fillText(`A = ${A.toFixed(2)}   fi = ${rate.toFixed(1)} Hz`, 6, h - 6);
+			}
+		}
+
+		// ---------- spectrum (FFT, recomputed on parameter change) ----------
+
+		const specCanvas = $("specCanvas");
+		const FFT_N = 4096;
+		const FFT_T = 8;                      // seconds analyzed -> 0.125 Hz bins
+		const FMAX = 48;                      // Hz shown
+		const N_BINS = Math.round(FMAX * FFT_T);
+		const spec = new Float32Array(N_BINS + 1);
+		let specDirty = true;
+
+		function fft(re, im) {
+			const n = re.length;
+			for (let i = 1, j = 0; i < n; i++) {
+				let bit = n >> 1;
+				for (; j & bit; bit >>= 1) j ^= bit;
+				j ^= bit;
+				if (i < j) {
+					const tr = re[i]; re[i] = re[j]; re[j] = tr;
+					const ti = im[i]; im[i] = im[j]; im[j] = ti;
+				}
+			}
+			for (let len = 2; len <= n; len <<= 1) {
+				const ang = -2 * Math.PI / len;
+				const wr = Math.cos(ang), wi = Math.sin(ang);
+				const half = len >> 1;
+				for (let i = 0; i < n; i += len) {
+					let cr = 1, ci = 0;
+					for (let k = 0; k < half; k++) {
+						const ur = re[i + k], ui = im[i + k];
+						const vr = re[i + k + half] * cr - im[i + k + half] * ci;
+						const vi = re[i + k + half] * ci + im[i + k + half] * cr;
+						re[i + k] = ur + vr; im[i + k] = ui + vi;
+						re[i + k + half] = ur - vr; im[i + k + half] = ui - vi;
+						const ncr = cr * wr - ci * wi;
+						ci = cr * wi + ci * wr;
+						cr = ncr;
+					}
+				}
+			}
+		}
+
+		const fftRe = new Float64Array(FFT_N);
+		const fftIm = new Float64Array(FFT_N);
+
+		function computeSpectrum() {
+			for (let i = 0; i < FFT_N; i++) {
+				const t = (i * FFT_T) / FFT_N;
+				const win = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / FFT_N); // Hann
+				fftRe[i] = signal(t) * win;
+				fftIm[i] = 0;
+			}
+			fft(fftRe, fftIm);
+			let max = 1e-12;
+			for (let i = 0; i <= N_BINS; i++) {
+				spec[i] = Math.hypot(fftRe[i], fftIm[i]);
+				max = Math.max(max, spec[i]);
+			}
+			for (let i = 0; i <= N_BINS; i++) spec[i] /= max;
+		}
+
+		function renderSpectrum() {
+			const fit = fitCanvas(specCanvas);
+			if (!fit) return;
+			const { g, w, h } = fit;
+			g.clearRect(0, 0, w, h);
+
+			const y0 = h - 14, top = 6;
+			const px = (f) => (f / FMAX) * w;
+
+			// frequency gridlines + labels
+			g.strokeStyle = COL.grid;
+			g.fillStyle = COL.dim;
+			g.font = "9px system-ui, sans-serif";
+			g.textAlign = "center";
+			g.textBaseline = "top";
+			g.lineWidth = 1;
+			g.beginPath();
+			for (let f = 0; f <= FMAX; f += 10) {
+				g.moveTo(px(f), top); g.lineTo(px(f), y0);
+			}
+			g.stroke();
+			for (let f = 0; f <= FMAX; f += 10) g.fillText(f + " Hz", clamp(px(f), 14, w - 16), y0 + 3);
+
+			// carrier marker
+			g.strokeStyle = "rgba(255,139,77,.5)";
+			g.setLineDash([3, 4]);
+			g.beginPath();
+			g.moveTo(px(state.fc), top); g.lineTo(px(state.fc), y0);
+			g.stroke();
+			g.setLineDash([]);
+			g.fillStyle = COL.env;
+			g.fillText("fc", px(state.fc), top - 4 + 4);
+
+			// |S(f)|
+			g.beginPath();
+			g.moveTo(0, y0);
+			for (let i = 0; i <= N_BINS; i++) {
+				g.lineTo((i / N_BINS) * w, y0 - spec[i] * (y0 - top));
+			}
+			g.lineTo(w, y0);
+			g.closePath();
+			g.fillStyle = "rgba(61,148,245,.16)";
+			g.fill();
+			g.strokeStyle = "#3d94f5";
+			g.lineWidth = 1.5;
+			g.lineJoin = "round";
+			g.stroke();
+
+			g.strokeStyle = COL.grid;
+			g.beginPath();
+			g.moveTo(0, y0); g.lineTo(w, y0);
+			g.stroke();
+		}
+
+		// ---------- animation loop ----------
+
+		let lastTime = performance.now();
+
+		function frame(now) {
+			const dt = Math.min(0.1, (now - lastTime) / 1000);
+			lastTime = now;
+			if (state.playing) state.t += dt * state.speed;
+			if (specDirty) {
+				computeSpectrum();
+				specDirty = false;
+			}
+			renderScope();
+			renderPhasor();
+			renderSpectrum();
+			requestAnimationFrame(frame);
+		}
+
+		requestAnimationFrame(frame);
+
+		// ---------- mode config / explainers ----------
+
+		const MODES = {
+			am: {
+				label: "Depth m", min: 0, max: 1.5, step: 0.01,
+				fmt: (v) => v.toFixed(2),
+				info: () => `
+					<span class="formula">s(t) = [1 + m·x(t)] · sin(2πf<sub>c</sub>t)</span>
+					The message rides in the <b>amplitude</b>; the phase never changes.
+					In the carrier frame the phasor moves along a straight line.
+					m &gt; 1 → overmodulation: the envelope folds through zero.`,
+			},
+			pm: {
+				label: "Index Δφ", min: 0, max: 6.3, step: 0.05,
+				fmt: (v) => v.toFixed(2) + " rad",
+				info: () => `
+					<span class="formula">s(t) = sin(2πf<sub>c</sub>t + Δφ·x(t))</span>
+					The message <b>is</b> the phase. Amplitude stays constant —
+					the phasor swings back and forth along the circle.`,
+			},
+			fm: {
+				label: "Deviation Δf", min: 0, max: 12, step: 0.1,
+				fmt: (v) => v.toFixed(1) + " Hz",
+				info: () => `
+					<span class="formula">s(t) = sin(2πf<sub>c</sub>t + 2πΔf·∫x(τ)dτ)</span>
+					FM is <b>phase modulation of the integrated message</b>: the
+					instantaneous frequency f<sub>c</sub> + Δf·x(t) is nothing but the
+					rate of phase change — the phasor going around faster or slower.
+					β = Δf / f<sub>m</sub> = <b>${(state.params.fm / state.fm).toFixed(2)}</b>.`,
+			},
+			script: {
+				info: () => `
+					<span class="formula">s(t) = A·sin(2πf<sub>c</sub>t + φ)</span>
+					Your code below returns <b>A</b> and <b>φ</b> for every sample —
+					everything else is the same plain sine wave. Press <b>Run</b>.`,
+			},
+		};
+
+		function updateModeUI() {
+			const cfg = MODES[state.mode];
+			const isScript = state.mode === "script";
+			$("paramRow").style.display = isScript ? "none" : "";
+			if (!isScript) {
+				const p = $("param");
+				$("paramLabel").innerHTML = cfg.label;
+				p.min = cfg.min; p.max = cfg.max; p.step = cfg.step;
+				p.value = state.params[state.mode];
+				$("paramOut").textContent = cfg.fmt(state.params[state.mode]);
+			}
+			$("modeInfo").innerHTML = cfg.info();
+		}
+
+		function setMode(m) {
+			state.mode = m;
+			$("mode").value = m;
+			updateModeUI();
+			clearTrail();
+			ptInvalidate();
+			specDirty = true;
+		}
+
+		// ---------- controls ----------
+
+		$("playPause").addEventListener("click", () => {
+			state.playing = !state.playing;
+			$("playPause").textContent = state.playing ? "Pause" : "Play";
+		});
+
+		$("speed").addEventListener("input", (e) => {
+			state.speed = +e.target.value;
+			$("speedOut").textContent = state.speed.toFixed(2) + "×";
+		});
+
+		$("window").addEventListener("input", (e) => {
+			state.window = +e.target.value;
+			$("windowOut").textContent = state.window.toFixed(1) + " s";
+		});
+
+		$("fc").addEventListener("input", (e) => {
+			state.fc = +e.target.value;
+			$("fcOut").textContent = state.fc.toFixed(1) + " Hz";
+			ptInvalidate();
+			specDirty = true;
+		});
+
+		$("fm").addEventListener("input", (e) => {
+			state.fm = +e.target.value;
+			$("fmOut").textContent = state.fm.toFixed(2) + " Hz";
+			ptInvalidate();
+			specDirty = true;
+			updateModeUI(); // β readout
+		});
+
+		$("shape").addEventListener("change", (e) => {
+			state.shape = e.target.value;
+			rebuildIntLUT();
+			clearTrail();
+			ptInvalidate();
+			specDirty = true;
+		});
+
+		$("mode").addEventListener("change", (e) => setMode(e.target.value));
+
+		$("param").addEventListener("input", (e) => {
+			state.params[state.mode] = +e.target.value;
+			$("paramOut").textContent = MODES[state.mode].fmt(state.params[state.mode]);
+			ptInvalidate();
+			specDirty = true;
+			if (state.mode === "fm") $("modeInfo").innerHTML = MODES.fm.info(); // β readout
+		});
+
+		$("rotFrame").addEventListener("change", (e) => {
+			state.rotFrame = e.target.checked;
+			clearTrail();
+		});
+
+		$("phaseOnly").addEventListener("change", (e) => {
+			state.phaseOnly = e.target.checked;
+			clearTrail();
+			ptInvalidate();
+		});
+
+		// ---------- script ----------
+
+		$("runScript").addEventListener("click", () => {
+			const box = $("scriptError");
+			box.style.display = "none";
+			let fn;
+			try {
+				fn = new Function("t", "msg", "msgInt", "fc", "fm", $("code").value);
+				fn(0, 0, 0, state.fc, state.fm); // smoke test
+			} catch (err) {
+				scriptError(err);
+				return;
+			}
+			script.fn = fn;
+			$("scriptStatus").textContent = "running";
+			$("scriptStatus").className = "on";
+			setMode("script");
+		});
+
+		$("stopScript").addEventListener("click", () => {
+			script.fn = null;
+			$("scriptStatus").textContent = "off";
+			$("scriptStatus").className = "";
+			$("scriptError").style.display = "none";
+			if (state.mode === "script") setMode("fm");
+		});
+
+		// ---------- editor with syntax highlighting ----------
+
+		const codeEl = $("code");
+		const hlEl = $("hl");
+
+		const TOKEN_RE = new RegExp(
+			[
+				"(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)",                              // 1: comment
+				"(\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`)", // 2: string
+				"\\b(\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)\\b",                             // 3: number
+				"\\b(const|let|var|function|return|if|else|for|while|do|of|in|new|typeof|true|false|null|undefined|Math|msg|msgInt|fc|fm|t)\\b", // 4: keyword
+			].join("|"),
+			"g"
+		);
+
+		function highlightCode() {
+			const escaped = codeEl.value
+				.replace(/&/g, "&amp;")
+				.replace(/</g, "&lt;");
+
+			hlEl.innerHTML = escaped.replace(TOKEN_RE, (m, c, s, n, k) => {
+				const cls = c ? "tok-c" : s ? "tok-s" : n ? "tok-n" : "tok-k";
+				return `<span class="${cls}">${m}</span>`;
+			}) + "\n";
+		}
+
+		codeEl.addEventListener("input", highlightCode);
+
+		codeEl.addEventListener("scroll", () => {
+			hlEl.parentElement.scrollTop = codeEl.scrollTop;
+			hlEl.parentElement.scrollLeft = codeEl.scrollLeft;
+		});
+
+		codeEl.addEventListener("keydown", (e) => {
+			if (e.key === "Tab") {
+				e.preventDefault();
+				const { selectionStart: s, selectionEnd } = codeEl;
+				codeEl.setRangeText("\t", s, selectionEnd, "end");
+				highlightCode();
+			}
+		});
+
+		codeEl.value = [
+			"// Every sample: return {A, phi} for s = A·sin(2π·fc·t + phi).",
+			"// msg is the message x(t); msgInt is its running integral ∫x dτ.",
+			"// FM built by hand — nothing changes but the PHASE:",
+			"const dev = 3; // frequency deviation, Hz",
+			"return { A: 1, phi: 2 * Math.PI * dev * msgInt };",
+			"// AM instead?  return { A: 1 + 0.8 * msg, phi: 0 };",
+			"// PM instead?  return { A: 1, phi: 2 * msg };",
+		].join("\n");
+
+		highlightCode();
+
+		// ---------- init ----------
+
+		updateModeUI();
+	</script>
+</body>
+</html>

@@ -338,7 +338,7 @@
 								<input type="checkbox" id="rotFrame">carrier frame
 							</label>
 							<label title="Re-express s(t) as sin(ψ) on the UNIT circle — amplitude becomes phase running backwards and forwards">
-								<input type="checkbox" id="phaseOnly">phase-only
+								<input type="checkbox" id="phaseOnly" checked>phase-only
 							</label>
 						</span>
 					</div>
@@ -452,7 +452,7 @@
 			window: 2,                        // scope window, seconds
 			playing: true,
 			rotFrame: false,                  // phasor: subtract carrier rotation
-			phaseOnly: false,                 // phasor: unit-circle sin(ψ) view
+			phaseOnly: true,                  // phasor: unit-circle sin(ψ) view
 			t: 0,
 		};
 
@@ -561,7 +561,20 @@
 
 		const PT = { dt: 1 / 1024, t0: 0, vals: [], norm: 1, valid: false };
 
-		function ptInvalidate() { PT.valid = false; }
+		function ptInvalidate() { PT.valid = false; envPeakDirty = true; }
+
+		// cached envelope maximum, used to scale the phasor plot so the tip
+		// can never leave the panel (AM reaches A = 1 + m > 1)
+		let envPeakDirty = true;
+		let envPeakVal = 1;
+
+		function envPeak() {
+			if (envPeakDirty) {
+				envPeakVal = envelopePeak();
+				envPeakDirty = false;
+			}
+			return envPeakVal;
+		}
 
 		function envelopePeak() {
 			let m = 1;
@@ -800,13 +813,28 @@
 			const cx = w / 2, cy = h / 2;
 			const R = Math.min(w, h) / 2 - 14;
 
+			// scale so the largest amplitude still fits inside the panel:
+			// unitR is the A = 1 circle, the envelope peak lands on R
+			const peak = state.phaseOnly ? 1 : Math.max(1, envPeak());
+			const unitR = R / peak;
+
 			// grid
 			g.strokeStyle = COL.grid;
 			g.lineWidth = 1;
 			for (const f of [0.5, 1]) {
 				g.beginPath();
-				g.arc(cx, cy, R * f, 0, 2 * Math.PI);
+				g.arc(cx, cy, unitR * f, 0, 2 * Math.PI);
 				g.stroke();
+			}
+			if (peak > 1.001) {
+				// dashed ring: envelope maximum |A|max = 1 + m
+				g.setLineDash([3, 5]);
+				g.strokeStyle = "rgba(255,139,77,.4)";
+				g.beginPath();
+				g.arc(cx, cy, R, 0, 2 * Math.PI);
+				g.stroke();
+				g.setLineDash([]);
+				g.strokeStyle = COL.grid;
 			}
 			g.beginPath();
 			g.moveTo(cx - R, cy); g.lineTo(cx + R, cy);
@@ -857,7 +885,7 @@
 			if (!state.rotFrame) {
 				g.beginPath();
 				g.moveTo(cx, cy);
-				g.lineTo(cx + Math.cos(wc * t) * R, cy + Math.sin(wc * t) * R);
+				g.lineTo(cx + Math.cos(wc * t) * unitR, cy + Math.sin(wc * t) * unitR);
 				g.strokeStyle = "rgba(138,147,166,.35)";
 				g.lineWidth = 1;
 				g.stroke();
@@ -871,7 +899,7 @@
 			if (trail.length > 1) {
 				g.beginPath();
 				for (let i = 0; i < trail.length; i++) {
-					const x = cx + trail[i][0] * R, y = cy + trail[i][1] * R;
+					const x = cx + trail[i][0] * unitR, y = cy + trail[i][1] * unitR;
 					i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
 				}
 				g.strokeStyle = "rgba(77,163,255,.30)";
@@ -891,8 +919,8 @@
 
 			// main phasor — orange when running BACKWARDS (negative rate)
 			const backwards = state.phaseOnly && rate < -1e-6;
-			const tipX = cx + Math.cos(theta) * A * R;
-			const tipY = cy + Math.sin(theta) * A * R;
+			const tipX = cx + Math.cos(theta) * A * unitR;
+			const tipY = cy + Math.sin(theta) * A * unitR;
 			g.beginPath();
 			g.moveTo(cx, cy);
 			g.lineTo(tipX, tipY);
